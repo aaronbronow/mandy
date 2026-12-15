@@ -1,9 +1,9 @@
 name: Run Mandy Tests
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev ]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -56,3 +56,8 @@ jobs:
           make test-tui-select
           make test-tui-quit
           make test-tui-search
+
+      - name: Run MCP & Adapter Tests
+        run: |
+          make test-mcp
+          make test-adapters

@@ -268,11 +268,12 @@
                               (catch Exception _ nil)))
             tool-name (:tool_name stdin-payload)
             hook-cmd (or (get-in stdin-payload [:tool_input :command])
+                         (get-in stdin-payload [:tool_input :cmd])
                          (:command stdin-payload))
             target-cmd (if hook-stdin? hook-cmd command)
             eff-enrich? (if (nil? enrich?) hook-stdin? enrich?)]
         (when (and hook-stdin? tool-name
-                   (not (contains? #{"Bash" "bash" "run_shell_command" "shell"} (str tool-name))))
+                   (not (contains? #{"Bash" "bash" "run_shell_command" "run_command" "shell"} (str tool-name))))
           (System/exit 0))
         (when (str/blank? target-cmd)
           (System/exit 0))

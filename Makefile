@@ -60,7 +60,14 @@ clean::
 	rm -rf target
 	rm -f mandy
 
-test: test-debug test-sanitized test-tokens test-tui-select test-tui-quit test-tui-search test-ubuntu
+test: test-debug test-sanitized test-tokens test-tui-select test-tui-quit test-tui-search test-ubuntu test-mcp test-adapters
+
+test-mcp: $(UBER-JAR)
+	python3 test/test_mcp.py
+
+test-adapters: $(UBER-JAR)
+	python3 test/test_adapters.py
+	bash test/test_bash_cnf.sh
 
 test-ubuntu: mandy
 	./mandy discover --intent "case insensitive regex search by file type" --keyword rg

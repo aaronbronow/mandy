@@ -32,7 +32,10 @@ make all
 - **`src/clj/mandy/{strategy,ubuntu,check,mcp}.clj`**: Live Ubuntu discovery engine (`dpkg` provenance + `man` + `--help` fallback + `(realpath, mtime)` cache), deterministic `PreToolUse` command guardrail (`mandy check`), and stdio JSON-RPC 2.0 MCP server.
 - **`plugins/ubuntu_discovery.ys`**: YAMLScript (`!yamlscript/v0/data`) ranking and discovery strategy config.
 - **`src/index.ts`**: The "Thin" TUI (TypeScript). Consumes pre-parsed data from the Clojure wrapper via temporary files.
-- **`skills/mandy-ubuntu-discovery/SKILL.md`**: Portable agent skill and Pi/Goose/OpenCode MCP setup.
+- **`skills/mandy-ubuntu-discovery/SKILL.md`**: Crisp runtime skill for MCP-only harnesses (Open WebUI, OpenCode, Goose, Pi).
+- **`skills/mandy-ubuntu-hooks/SKILL.md`**: Runtime skill for hook-enabled harnesses (Claude Code, Gemini CLI).
+- **`adapters/`**: Opt-in harness adapters for Claude Code, Gemini CLI, Open WebUI (MCP + Filter Function), and Bash (`command_not_found_handle`).
+- **`INSTALL.md`**: Consolidated binary installation, MCP client configs, and hook setup guide.
 - **`BENCHMARK_UBUNTU_GEMMA.md`**: Empirical `gemma4:e2b` and `functiongemma` A/B benchmark report.
 - **`MODEL_COMPATIBILITY.md`**: Cloud vs. local model adoption tracker (`gemini-3.8-flash`, `gemini-3.1-pro-preview`, `gemma4:e2b`, `functiongemma`).
 - **`Makefile`**: Orchestrates the multi-language build and test pipeline.
@@ -112,7 +115,7 @@ Mandy compiles to a **GraalVM native binary** (`make mandy` → zero JVM runtime
 ./bin/mandy mcp
 ```
 
-See [skills/mandy-ubuntu-discovery/SKILL.md](./skills/mandy-ubuntu-discovery/SKILL.md) for drop-in MCP, `preflight`, and `PreToolUse` hook configs.
+See [INSTALL.md](./INSTALL.md) and [adapters/](./adapters/) for drop-in MCP, `preflight`, `PreToolUse`/`BeforeTool`, Open WebUI Filter, and Bash `command_not_found_handle` setups, and [skills/](./skills/) for runtime agent skills.
 
 ### Benchmark Highlights (`gemma4:e2b` on `lal` & Cloud `gemini-3.8-flash`)
 Evaluated across 18-task (`54`-run) and expanded 20-task (`60`-run / `80`-run) Ubuntu CLI suites locally (`num_ctx=8192`, `100%` GPU offload) and across `60` runs on Google `gemini-3.8-flash` — full results in [BENCHMARK_UBUNTU_GEMMA.md](./BENCHMARK_UBUNTU_GEMMA.md) and [MODEL_COMPATIBILITY.md](./MODEL_COMPATIBILITY.md):

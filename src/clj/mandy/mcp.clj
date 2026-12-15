@@ -9,25 +9,28 @@
 
 (def ^:private discover-tool-definition
   {:name "discover_local_tool"
-   :description "Check local Ubuntu CLI binary & flags (Lean YAML)."
+   :description "Verify installed Linux CLI tools and exact flags in Lean YAML. Call BEFORE running unfamiliar or mutating commands (faster and more accurate than which, --help, or man) and IMMEDIATELY AFTER exit 127 or unknown-flag errors."
    :inputSchema {:type "object"
                  :properties {:intent {:type "string"
-                                       :description "task"}
+                                       :description "Task or goal in plain English (e.g. 'extract text from pdf')"}
                               :keyword {:type "string"
-                                        :description "cmd/topic"}
+                                        :description "Optional binary name or topic (e.g. 'rsync', 'fd', 'ys')"}
                               :verbose {:type "boolean"
-                                        :description "full dpkg info"}}
+                                        :description "Include full dpkg package and version metadata (default false)"}}
                  :required ["intent"]}})
 
 (def ^:private check-tool-definition
   {:name "check_local_command"
-   :description "PreToolUse check on a proposed bash command before execution."
+   :description "Validate a shell command before running it. Call BEFORE executing archive, sync, recursive, destructive, or package-install commands (tar, rsync, find -exec, rm, apt) to catch missing binaries, bad flag order, and unsafe mutations."
    :inputSchema {:type "object"
                  :properties {:command {:type "string"
-                                        :description "shell command"}
-                              :require_dry_run_preview {:type "boolean"}
-                              :block_package_installs {:type "boolean"}
-                              :enrich {:type "boolean"}}
+                                        :description "Proposed shell command string to validate"}
+                              :require_dry_run_preview {:type "boolean"
+                                                        :description "Require prior --dry-run preview before rsync --delete (default true)"}
+                              :block_package_installs {:type "boolean"
+                                                      :description "Block apt/dpkg/pip/npm install commands (default true)"}
+                              :enrich {:type "boolean"
+                                       :description "Attach Lean YAML tool/flag hints when blocked (default true)"}}
                  :required ["command"]}})
 
 (defn- write-response! [msg]
@@ -54,7 +57,10 @@
           (reset! session-state {:previewed #{}})
           (jsonrpc-result id {:protocolVersion "2024-11-05"
                               :capabilities {:tools {}}
-                              :serverInfo {:name "mandy" :version "0.4.0-ubuntu"}}))
+                              :serverInfo {:name "mandy" :version "0.4.0-ubuntu"}
+                              :instructions (if expose-check?
+                                              "Use discover_local_tool before running unfamiliar, specialized, or unverified Linux CLI commands (instead of probing with which, man, or --help) and immediately after any exit 127 or unknown-flag error; never invoke a binary under NOT_INSTALLED. Call check_local_command before executing archive, sync, recursive, destructive, or package-install shell commands."
+                                              "Use discover_local_tool before running unfamiliar, specialized, or unverified Linux CLI commands (instead of probing with which, man, or --help) and immediately after any exit 127 or unknown-flag error. Never invoke a binary returned under NOT_INSTALLED.")}))
 
       (= method "notifications/mandy/reset_session")
       (do (reset! seen-queries {})
