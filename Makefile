@@ -112,6 +112,9 @@ debug-payload:
 run-tui: mandy-ui $(BUN)
 	@util/make run-tui
 
-# 3. Release Orchestration
+# 3. Release & Open WebUI Dev Deploy
+deploy-openwebui-dev:
+	./scripts/deploy-openwebui-dev.sh $(ARGS)
+
 release-all: clean $(BUN)
 	@VERSION=$(VERSION) util/make release-all

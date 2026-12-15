@@ -40,3 +40,24 @@ For zero-config `exit 127` fallback inside Open Terminal shell sessions, also so
 
 ### Zero-Overhead Pass-Through
 If `enabled` is `false` or `mandy_bin` is missing/unreachable, both `inlet()` and `outlet()` return `body` untouched with zero exceptions.
+
+## 3. Deploying from `dev` (`make deploy-openwebui-dev`)
+
+To build `dev` on `ubuntu-dev`, run `test-mcp` + `test-adapters`, update `mandy-mcp` (`http://192.168.9.201:8001/mcp`), and sync `mandy-ubuntu-discovery` + refresh Open WebUI's cached MCP tool schemas over the REST API (no `open-webui` container restart required):
+
+```bash
+# One-time: save an Open WebUI admin API key in 1Password (--vault=dev)
+op item create \
+  --vault=dev \
+  --category="API Credential" \
+  --title="open-webui-api" \
+  "api_key=<your-open-webui-api-key>"
+
+# Deploy dev -> ubuntu-dev + Open WebUI (runnable from surface95 or ubuntu-dev)
+make deploy-openwebui-dev
+
+# Optional flags via ARGS:
+make deploy-openwebui-dev ARGS="--dry-run"
+make deploy-openwebui-dev ARGS="--with-bash-cnf"
+make deploy-openwebui-dev ARGS="--rollback"
+```
