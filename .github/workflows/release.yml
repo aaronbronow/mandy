@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag to release (e.g. v0.5.0). If empty, uses the pushed tag.'
+        description: 'Tag to release (e.g. v0.6.0). If empty, uses the pushed tag.'
         required: false
         default: ''
 
@@ -72,6 +72,8 @@ jobs:
               mandy --version
               mandy discover --verbose --json --keyword busybox | grep -q "\"manager\":\"apk\""
               mandy check "apk add jq" >/dev/null 2>&1 && exit 1 || test $? -eq 2
+              mandy init bash | grep -q "command_not_found_handle"
+              mandy skill | grep -q "discover_local_tool"
             '
           else
             echo "::warning::Binary is not statically linked; skipping Alpine musl smoke test"
