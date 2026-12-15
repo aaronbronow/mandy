@@ -36,7 +36,7 @@ COMMON_ARGS=(
   --no-fallback
   --initialize-at-build-time
   -H:+UnlockExperimentalVMOptions
-  "-H:IncludeResources=(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION"
+  "-H:IncludeResources=(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION|shims/.*"
   -H:+ReportExceptionStackTraces
 )
 
