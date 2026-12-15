@@ -1,10 +1,50 @@
 # Open WebUI Adapter
 
-Integrate Mandy with Open WebUI via **MCP** (tool discovery) and/or the optional **Guardrail Filter Function** (`mandy_guardrail_filter.py`), without modifying your admin-owned system prompt.
+Integrate Mandy with Open WebUI via **Open Terminal + Mandy MCP** (turnkey Docker Compose recipe), standalone **`mandy mcp`**, and/or the optional **Guardrail Filter Function** (`mandy_guardrail_filter.py`), without modifying your admin-owned system prompt.
 
-## 1. MCP Server Registration (`mandy mcp`)
+## Quickstart: Open Terminal + Mandy MCP (Docker Compose)
 
-Register Mandy as an MCP tool server (or bridge via `mcpo` / Open Terminal):
+This recipe layers the static multi-arch `ghcr.io/aaronbronow/mandy:latest` binary (`amd64` / `arm64`, zero JVM, zero telemetry) directly onto `ghcr.io/open-webui/open-terminal:latest`. Both containers share the exact same OS packages, man pages, and `/home/user` workspace.
+
+**What's included:**
+- `discover_local_tool` + `check_local_command` via stateless Streamable HTTP MCP (`mcp-proxy --stateless`, pre-installed in the image for instant offline startup)
+- Zero-config `exit 127` bash fallback (`BASH_ENV=/etc/profile.d/mandy-cnf.sh` + `/etc/bash.bashrc`)
+
+### 1. Start the Containers
+
+```bash
+cd adapters/open-webui && \
+  cp .env.example .env && \
+  docker compose up -d --build
+```
+
+If you don't have Open WebUI running yet and want a full local demo stack on port `3000`, enable the `demo` profile:
+
+```bash
+cd adapters/open-webui && \
+  cp .env.example .env && \
+  docker compose --profile demo up -d --build
+```
+
+*(Cross-host setup: if Open WebUI runs on a different host, set `MANDY_MCP_ALLOWED_HOST=<host-ip>:8001` in `.env` so `mcp-proxy` accepts the `Host` header.)*
+
+### 2. Wire Open WebUI (4 Steps)
+
+1. **Connect Open Terminal:** In **Admin → Settings → External Tools**, add your Open Terminal server (`http://open-terminal:8000` inside Compose, or `http://<host>:8000`) with your `OPEN_TERMINAL_API_KEY`.
+2. **Register Mandy MCP:** Click **+ Add Server**, set Type to **MCP (Streamable HTTP)**, and set the URL to `http://mandy-mcp:8001/mcp` (or `http://<host>:8001/mcp`).
+   - *Optional:* If Open WebUI Tool Search is enabled, set `chat.tool_search.always_loaded` to `mandy_*` so `discover_local_tool` and `check_local_command` stay loaded without an extra search turn.
+3. **Import the Runtime Skill:** In **Workspace → Skills → Import from URL**, paste:
+   ```text
+   https://raw.githubusercontent.com/aaronbronow/mandy/main/skills/mandy-cli-discovery/SKILL.md
+   ```
+   Attach the skill to your coding/sysadmin model or workspace.
+4. **Verify:** Ask a model to inspect a missing CLI (for example, `nonexistent_tool`) or preview a `tar`/`rsync` command—you should see `discover_local_tool` / `check_local_command` called automatically.
+
+---
+
+## 1. Standalone MCP Server Registration (`mandy mcp`)
+
+If you run Mandy directly on a host instead of Docker Compose, register it via `mcpo` or `mcp-proxy`:
 
 ```bash
 # Discovery only (`discover_local_tool`)
@@ -14,7 +54,7 @@ Register Mandy as an MCP tool server (or bridge via `mcpo` / Open Terminal):
 /path/to/mandy/bin/mandy mcp --expose-check
 ```
 
-Attach [../../skills/mandy-ubuntu-discovery/SKILL.md](../../skills/mandy-ubuntu-discovery/SKILL.md) to your Open WebUI model/workspace so the agent knows to call `discover_local_tool` before unfamiliar CLIs or after `exit 127`.
+Attach [../../skills/mandy-cli-discovery/SKILL.md](../../skills/mandy-cli-discovery/SKILL.md) (or [../../skills/mandy-ubuntu-discovery/SKILL.md](../../skills/mandy-ubuntu-discovery/SKILL.md) on Ubuntu) to your Open WebUI model/workspace so the agent knows to call `discover_local_tool` before unfamiliar CLIs or after `exit 127`.
 
 For zero-config `exit 127` fallback inside Open Terminal shell sessions, also source [../bash/mandy-cnf.sh](../bash/mandy-cnf.sh).
 
