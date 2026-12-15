@@ -13,3 +13,5 @@ target
 src/*.js
 src/*.d.ts
 src/*.map
+__pycache__/
+*.pyc
