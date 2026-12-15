@@ -69,3 +69,4 @@ jobs:
           make test-mcp
           make test-adapters
           make test-pkg
+          make test-v06

@@ -8,6 +8,11 @@ Install Mandy once, then pick the integration mode that matches your harness and
 ```bash
 curl -sSL https://raw.githubusercontent.com/aaronbronow/mandy/main/scripts/install.sh | bash
 ```
+To check for or apply future releases (verified against `SHA256SUMS.txt`):
+```bash
+mandy upgrade --check
+mandy upgrade
+```
 
 ### Container Images (GHCR Multi-Arch Static Binary)
 ```dockerfile
@@ -130,11 +135,24 @@ Ready-to-merge manifest: [adapters/gemini-cli/settings.json](./adapters/gemini-c
 }
 ```
 
-## 5. Bash `command_not_found_handle` (Open Terminal & Containers)
+## 5. Shell `command_not_found` Hook (Zero-Drift `eval` or File Source)
 
-Source [adapters/bash/mandy-cnf.sh](./adapters/bash/mandy-cnf.sh) in `~/.bashrc` or `/etc/bash.bashrc` for zero-config discovery on `exit 127`. See [adapters/bash/README.md](./adapters/bash/README.md).
+Add one line to `~/.bashrc` or `~/.zshrc` so shell hooks upgrade automatically with the `mandy` binary:
+```bash
+# Bash (~/.bashrc)
+eval "$(mandy init bash)"
 
-## 6. Choosing the Right Runtime Skill
+# Zsh (~/.zshrc)
+eval "$(mandy init zsh)"
+```
+For container images without `eval`, you can still source [adapters/bash/mandy-cnf.sh](./adapters/bash/mandy-cnf.sh). See [adapters/bash/README.md](./adapters/bash/README.md).
 
+## 6. Choosing & Printing Runtime Skills
+
+Print the current embedded runtime skill directly from the binary (or read MCP resource `mandy://skill`):
+```bash
+mandy skill                # MCP-only runtime skill (mandy-cli-discovery)
+mandy skill --mode hooks   # Hook-enabled runtime skill (mandy-ubuntu-hooks)
+```
 - **MCP-only clients** (Open WebUI, OpenCode, Goose, Pi): attach [skills/mandy-cli-discovery/SKILL.md](./skills/mandy-cli-discovery/SKILL.md) (universal POSIX/Linux) or [skills/mandy-ubuntu-discovery/SKILL.md](./skills/mandy-ubuntu-discovery/SKILL.md) (legacy alias).
 - **Hook-enabled clients** (Claude Code, Gemini CLI with `preflight` + `check` hooks): attach [skills/mandy-ubuntu-hooks/SKILL.md](./skills/mandy-ubuntu-hooks/SKILL.md).

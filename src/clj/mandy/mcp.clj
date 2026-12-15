@@ -3,6 +3,7 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [mandy.check :as check]
+            [mandy.shims :as shims]
             [mandy.strategy :as strategy]
             [mandy.ubuntu :as ubuntu])
   (:import [java.io BufferedReader InputStreamReader]))
@@ -56,7 +57,7 @@
       (do (reset! seen-queries {})
           (reset! session-state {:previewed #{}})
           (jsonrpc-result id {:protocolVersion "2024-11-05"
-                              :capabilities {:tools {}}
+                              :capabilities {:tools {} :resources {}}
                               :serverInfo {:name "mandy" :version (strategy/app-version)}
                               :instructions (if expose-check?
                                               "Use discover_local_tool before running unfamiliar, specialized, or unverified local Linux CLI commands (local host only, not remote ssh; instead of probing with which, man, or --help) and immediately after any local exit 127 or unknown-flag error; never invoke a binary under NOT_INSTALLED. Call check_local_command before executing archive, sync, recursive, destructive, or package-install shell commands."
@@ -77,6 +78,20 @@
       (jsonrpc-result id {:tools (if expose-check?
                                    [discover-tool-definition check-tool-definition]
                                    [discover-tool-definition])})
+
+      (= method "resources/list")
+      (jsonrpc-result id {:resources [{:uri "mandy://skill"
+                                       :name "Mandy CLI Discovery Skill"
+                                       :description "Concise runtime rules for MCP-only POSIX/Linux harnesses"
+                                       :mimeType "text/markdown"}]})
+
+      (= method "resources/read")
+      (let [uri (str (or (:uri params) ""))]
+        (if (= uri "mandy://skill")
+          (jsonrpc-result id {:contents [{:uri "mandy://skill"
+                                          :mimeType "text/markdown"
+                                          :text (or (shims/load-skill :mcp false) "")}]})
+          (jsonrpc-error id -32602 (str "Unknown resource URI: " uri))))
 
       (= method "tools/call")
       (let [tool-name (:name params)
