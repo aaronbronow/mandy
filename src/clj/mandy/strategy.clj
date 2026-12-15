@@ -40,14 +40,14 @@
    :min_candidate_score 40
    :help_timeout_ms 1500
    :man_deep_timeout_ms 2500
-   :cache_rel_path ".cache/mandy/ubuntu-discovery-cache.json"
+   :cache_rel_path ".cache/mandy/discovery-cache.json"
    :path_priority ["/usr/bin" "/bin" "/usr/sbin" "/sbin" "/usr/local/bin"]
    :stopwords ["the" "a" "an" "to" "for" "of" "in" "on" "with" "using" "file" "files"
-               "command" "tool" "cli" "ubuntu" "linux" "how" "and" "or" "from" "into"
-               "all" "get" "list" "show" "run" "make" "use" "check" "find" "create"
-               "convert" "extract"]
+               "command" "tool" "cli" "ubuntu" "alpine" "debian" "fedora" "arch" "macos"
+               "posix" "linux" "how" "and" "or" "from" "into" "all" "get" "list" "show"
+               "run" "make" "use" "check" "find" "create" "convert" "extract"]
    :intent_synonyms {}
-   :blocked_package_managers ["apt" "apt-get" "dpkg" "snap" "pip" "pip3"]
+   :blocked_package_managers ["apt" "apt-get" "dpkg" "snap" "apk" "dnf" "yum" "pacman" "zypper" "brew" "pip" "pip3" "npm" "cargo"]
    :command_safety {}
    :weights {:exact_binary_match 120
              :binary_prefix_match 60
@@ -62,22 +62,22 @@
              :standard_usr_bin 5}})
 
 (defn- find-strategy-file
-  "Find plugins/ubuntu_discovery.ys across MANDY_ROOT, cwd, or jar parent dir."
+  "Find plugins/posix_discovery.ys (or legacy ubuntu_discovery.ys) across MANDY_ROOT, cwd, or jar parent dir."
   []
   (let [cp (System/getProperty "java.class.path")
         first-cp (when-not (str/blank? cp)
                    (first (str/split cp (re-pattern (System/getProperty "path.separator")))))
         ^File jar-parent (when-not (str/blank? first-cp)
                            (.getParentFile (.getAbsoluteFile (io/file first-cp))))
-        candidates (cond-> []
-                     (System/getenv "MANDY_ROOT")
-                     (conj (io/file (System/getenv "MANDY_ROOT") "plugins" "ubuntu_discovery.ys"))
-                     true
-                     (conj (io/file "plugins" "ubuntu_discovery.ys"))
-                     jar-parent
-                     (conj (io/file jar-parent "plugins" "ubuntu_discovery.ys")
-                           (when-let [^File gp (.getParentFile jar-parent)]
-                             (io/file gp "plugins" "ubuntu_discovery.ys"))))]
+        names ["posix_discovery.ys" "ubuntu_discovery.ys"]
+        candidates (for [fname names
+                         base [(System/getenv "MANDY_ROOT")
+                               "."
+                               (when jar-parent (.getAbsolutePath jar-parent))
+                               (when-let [^File gp (some-> jar-parent .getParentFile)]
+                                 (.getAbsolutePath gp))]
+                         :when base]
+                     (io/file base "plugins" fname))]
     (first (filter #(and % (.exists ^File %) (.isFile ^File %)) candidates))))
 
 (defn- strip-ys-header [content]
@@ -109,8 +109,8 @@
           (json/parse-string (:out res) true)
           (yaml/parse-string (strip-ys-header content) true))))))
 
-(defn load-ubuntu-strategy
-  "Load Ubuntu discovery strategy from plugins/ubuntu_discovery.ys, memoized by mtime."
+(defn load-strategy
+  "Load POSIX discovery strategy from plugins/posix_discovery.ys (with ubuntu_discovery.ys fallback), memoized by mtime."
   []
   (let [^File file (find-strategy-file)]
     (if file
@@ -124,7 +124,8 @@
                                     :path (.getAbsolutePath file)
                                     :data parsed})
             parsed)))
-      (if-let [res (io/resource "ubuntu_discovery.ys")]
+      (if-let [res (or (io/resource "posix_discovery.ys")
+                       (io/resource "ubuntu_discovery.ys"))]
         (let [cached @strategy-cache]
           (if (and cached (= (:path cached) :resource))
             (:data cached)
@@ -133,3 +134,5 @@
               (reset! strategy-cache {:mtime 0 :path :resource :data parsed})
               parsed)))
         default-strategy))))
+
+(def load-ubuntu-strategy load-strategy)

@@ -1,38 +1,34 @@
-# PLAN.md: Beta 0.1 Speedrun for Gemini-CLI
+# PLAN.md: Mandy Universal POSIX & Release Roadmap
 
-## Objective
-Migrate the TUI to Bun, implement the "Search" Stage 1-3 selection logic, and set up the local file resolution.
+## Completed Foundations (Beta 0.1 → v0.4.0)
+- [x] **Beta 0.1**: Bun/TypeScript TUI (`terminal-kit`), GraalVM native Clojure parser, local `man -l` / `pandoc` `.md` bridge, `-k`/`-K` deep search, automated `MANDY_TEST_KEYS` TUI suite.
+- [x] **v0.4.0**: Live `$PATH` + `man`/`--help` discovery with L1/L2 `mtime` caches (`mandy discover`), zero-turn `mandy preflight`, deterministic `mandy check` command guardrail, stdio JSON-RPC 2.0 MCP server (`mandy mcp`), opt-in adapters (`bash`, `claude-code`, `gemini-cli`, `open-webui`), unified `VERSION` (`0.4.0`), and `make deploy-openwebui-dev`.
 
-## 1. Environment Transition (Node -> Bun)
-- [x] Update `package.json` dependencies for Bun compatibility.
-- [x] Replace `child_process` calls with `Bun.spawn` or `Bun.$` for performance.
-- [x] Verify `terminal-kit` lifecycle under Bun's event loop.
-- [x] Scaffold `bun build --compile` script.
-- [x] Implement automated TUI testing via `MANDY_TEST_KEYS`.
+---
 
-## 2. Search Selection Logic (TUI)
-- [x] **Search Mode**: Implement `/` input buffer. On `change`, search Model A and `term.moveTo` the first match.
-- [x] **Freeze Mode**: On `Enter`, store current `matchIndex`. Enable `n/p` to cycle `allMatches[]`.
-- [x] **Magnetic Snap**: On `Enter` (again), use the Manhattan distance formula:
-  `D = (match.y - token.y) * 100 + (match.x - token.x)`
-  Snap focus to the token with the smallest positive `D` where `type` is `flag` or `arg`.
+## Release Strategy: Universal Binaries Over Distro Packages
+Mandy ships **one universal native binary per `(OS, Arch)`** with runtime OS and package-manager detection—rather than separate `.deb`, `.rpm`, `.apk`, or AUR builds—because ~95% of Mandy (`$PATH` verification, `man`/`--help` flag extraction, shell tokenizer, guardrails, `preflight`, and MCP) is POSIX-generic.
 
+---
 
-## 3. Local File Resolution (Clojure Core)
-- [x] Update argument parser to check `(fs/exists? arg)`.
-- [x] If path exists, use `man -l path`.
-- [x] If file ends in `.md`, add `pandoc -s -t man path | man -l -` to the pipeline.
+## Phase 1 — Universal Linux (`v0.5.0`)
+**Goal:** Run one static Linux binary across Ubuntu, Debian, Alpine (`musl`), Fedora/RHEL, Arch, Unraid, WSL2, and `scratch`/distroless containers.
+- [ ] **Runtime Package-Manager Provenance (`src/clj/mandy/pkg.clj`)**: Auto-detect `dpkg`, `apk` (`/lib/apk/db/installed`), `pacman` (`/var/lib/pacman/local`), `rpm`, or `path` fallback at runtime with zero overhead in default Lean mode.
+- [ ] **POSIX Strategy & Guardrails**: Rename/generalize `plugins/posix_discovery.ys` (with `ubuntu_discovery.ys` fallback) and expand `blocked_package_managers` (`apt`, `apk`, `dnf`, `yum`, `pacman`, `zypper`, `brew`, `pip`, `npm`, `cargo`).
+- [ ] **Distro-Agnostic Runtime Skill**: Add `skills/mandy-cli-discovery/SKILL.md` while keeping `mandy-ubuntu-discovery` compatible.
+- [ ] **Static `musl` Linux Builds**: Build `linux-x64` and `linux-arm64` static binaries (`scripts/build-linux-static.sh` + `.github/workflows/release.yml`).
+- [ ] **Minimal OCI Image (`Dockerfile`)**: `FROM scratch` image for `ghcr.io/aaronbronow/mandy` so containers can do `COPY --from=ghcr.io/aaronbronow/mandy:latest /mandy /usr/local/bin/mandy`.
 
-## 4. Deep Search Router (Clojure Core)
-- [x] Implement `-k` (CLI) and `-K` (TUI) flag logic.
-- [x] Limit search to sections 1, 6, and 8 by default; allow override via `MANDY_ALL_SECTIONS`.
-- [x] If `man -wK` returns > 1 result, output a YAML list of commands with path and context.
-- [x] If 1 result, proceed to standard Discovery flow (CLI outputs YAML, TUI launches interactive).
+---
 
-## 5. Deployment Prototype
-- [x] Update `Makefile` to trigger:
-    - `mandy-cli` (Zero-Java GraalVM Native Image)
-    - `mandy-ui` (bun build --compile for multiple targets)
-- [x] Create `release-all` target for cross-platform distribution.
-- [x] Implement `.github/workflows/release.yml` for multi-arch CI automation.
-- [x] Draft `scripts/install.sh` for binary distribution.
+## Phase 2 — macOS (`v0.6.0`)
+**Goal:** First-class `darwin-arm64` support with BSD-aware guardrails and Homebrew distribution.
+- [ ] **Homebrew Provenance Provider**: Resolve `brew` Cellar symlinks for `--verbose` metadata on macOS / Linuxbrew.
+- [ ] **GNU vs. BSD Gating (`check.clj`)**: Gate GNU-specific `tar` / `sed` / `man -l` rules by detected OS/tool flavor (BSD `tar`, `sed -i ''`).
+- [ ] **Homebrew Tap**: Publish `aaronbronow/homebrew-tap` formula wrapping the GitHub Release tarballs.
+
+---
+
+## Phase 3 — Native Windows (Explicitly Deferred)
+- Mandy's core value (`man`, POSIX `--help` parsing, bash tokenizer, `command_not_found_handle`) does not map cleanly to PowerShell (`Verb-Noun` / `Get-Help`).
+- Windows agent environments almost universally run Linux tooling inside **WSL2** or **Docker containers**, which Phase 1 (`linux-x64` / `linux-arm64`) covers natively.

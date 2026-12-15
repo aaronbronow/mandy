@@ -3,6 +3,7 @@
             [clj-yaml.core :as yaml]
             [clojure.java.io :as io]
             [clojure.string :as str]
+            [mandy.pkg :as pkg]
             [mandy.strategy :as strategy])
   (:import [java.io ByteArrayOutputStream File InputStream]
            [java.nio.file Files LinkOption Paths StandardCopyOption]
@@ -112,10 +113,9 @@
           (remove str/blank? (str/split path-env #":")))))
 
 (defn dpkg-status-mtime
-  "Return mtime of /var/lib/dpkg/status (or -1 if absent)."
+  "Return mtime of the active package manager database (or -1 if absent)."
   []
-  (let [^File f (io/file "/var/lib/dpkg/status")]
-    (if (.exists f) (.lastModified f) -1)))
+  (pkg/pkg-db-mtime))
 
 ;; --- Local PATH Executable Verification ---
 
@@ -171,124 +171,22 @@
         (let [^File pf (io/file path)]
           (assoc entry :realpath path :mtime (.lastModified pf)))))))
 
-;; --- Offline dpkg Metadata & Provenance ---
-
-(defn- parse-dpkg-status-text [^String text]
-  (let [stanzas (str/split text #"\n\n+")]
-    (reduce (fn [acc stanza]
-              (let [lines (str/split-lines stanza)
-                    parsed (reduce (fn [{:keys [fields last-key]} ^String line]
-                                     (cond
-                                       (str/starts-with? line " ")
-                                       (if (= last-key :Description)
-                                         {:fields (update fields :full-desc conj (str/trim line))
-                                          :last-key :Description}
-                                         {:fields fields :last-key last-key})
-
-                                       :else
-                                       (let [idx (.indexOf line ":")]
-                                         (if (pos? idx)
-                                           (let [k (keyword (subs line 0 idx))
-                                                 v (str/trim (subs line (inc idx)))]
-                                             {:fields (if (= k :Description)
-                                                        (assoc fields :summary v :full-desc [v])
-                                                        (assoc fields k v))
-                                              :last-key k})
-                                           {:fields fields :last-key nil}))))
-                                   {:fields {} :last-key nil}
-                                   lines)
-                    f (:fields parsed)
-                    pkg (:Package f)
-                    status (or (:Status f) "")]
-                (if (and pkg (str/includes? status "install ok installed"))
-                  (let [desc-str (str/join " " (remove #(= % ".") (:full-desc f)))]
-                    (assoc acc pkg {:package pkg
-                                    :version (:Version f)
-                                    :summary (or (:summary f) "")
-                                    :search-text (str/lower-case (str pkg " " desc-str))}))
-                  acc)))
-            {}
-            stanzas)))
+;; --- Offline Package Manager Metadata & Provenance ---
 
 (defn load-dpkg-status
-  "Load installed packages from /var/lib/dpkg/status, memoized by file mtime."
+  "Load installed packages from the active package manager database."
   []
-  (let [^File f (io/file "/var/lib/dpkg/status")]
-    (if-not (.exists f)
-      {}
-      (let [mtime (.lastModified f)
-            cached @dpkg-status-cache]
-        (if (and cached (= (:mtime cached) mtime))
-          (:data cached)
-          (let [data (parse-dpkg-status-text (slurp f))]
-            (reset! dpkg-status-cache {:mtime mtime :data data})
-            data))))))
-
-(defn- find-dpkg-list-file [^String pkg]
-  (let [direct (io/file (str "/var/lib/dpkg/info/" pkg ".list"))]
-    (if (.exists direct)
-      direct
-      (let [info-dir (io/file "/var/lib/dpkg/info")
-            prefix (str pkg ":")]
-        (when (.exists info-dir)
-          (first (filter #(let [n (.getName ^File %)]
-                            (and (str/starts-with? n prefix)
-                                 (str/ends-with? n ".list")))
-                         (or (.listFiles info-dir) []))))))))
+  (pkg/load-pkg-db))
 
 (defn package-binaries
-  "Extract verified PATH executable names owned by a dpkg package from /var/lib/dpkg/info/*.list."
-  [pkg path-execs]
-  (let [list-file (find-dpkg-list-file pkg)
-        lines (cond
-                list-file (str/split-lines (slurp list-file))
-                :else (let [res (run-proc ["dpkg-query" "-L" pkg] {:timeout-ms 1000})]
-                        (if (zero? (:exit res)) (str/split-lines (:out res)) [])))]
-    (->> lines
-         (keep (fn [line]
-                 (when-let [[_ bin-name] (re-matches #"^/(?:usr/)?(?:s?bin|lib/cargo/bin/coreutils)/([^/]+)$" line)]
-                   (when (contains? path-execs bin-name)
-                     bin-name))))
-         distinct
-         vec)))
+  "Extract verified PATH executable names owned by a package."
+  ([pkg path-execs] (pkg/package-binaries pkg path-execs))
+  ([pkg path-execs pkg-db] (pkg/package-binaries pkg path-execs pkg-db)))
 
 (defn resolve-dpkg-provenance
-  "Batch-resolve owning dpkg package metadata for surviving verified candidate paths."
-  [exec-infos dpkg-map]
-  (let [paths-to-query (->> exec-infos
-                            (mapcat (fn [{:keys [path realpath]}]
-                                      (distinct (remove nil? [realpath path
-                                                              (when (str/starts-with? (or path "") "/usr/")
-                                                                (subs path 4))]))))
-                            distinct
-                            vec)]
-    (if (empty? paths-to-query)
-      {}
-      (let [res (run-proc (into ["dpkg-query" "-S"] paths-to-query) {:timeout-ms 1500})
-            path->pkg (reduce (fn [acc line]
-                                (if-let [[_ pkgs-part p] (re-matches #"^([^:]+):\s+(/.*)$" (str/trim line))]
-                                  (let [pkg (first (str/split pkgs-part #",\s*"))]
-                                    (assoc acc p pkg))
-                                  acc))
-                              {}
-                              (str/split-lines (or (:out res) "")))]
-        (reduce (fn [acc {:keys [cmd path realpath]}]
-                  (let [pkg (or (get path->pkg realpath)
-                                (get path->pkg path)
-                                (when (str/starts-with? (or path "") "/usr/")
-                                  (get path->pkg (subs path 4))))
-                        meta-info (when pkg (get dpkg-map pkg))]
-                    (assoc acc cmd (if pkg
-                                     {:package pkg
-                                      :manager "dpkg"
-                                      :version (:version meta-info)
-                                      :package_summary (:summary meta-info)}
-                                     {:package nil
-                                      :manager "path"
-                                      :version nil
-                                      :package_summary nil}))))
-                {}
-                exec-infos)))))
+  "Batch-resolve owning package metadata for surviving verified candidate paths."
+  [exec-infos pkg-db]
+  (pkg/resolve-provenance exec-infos pkg-db))
 
 ;; --- Multiline State-Carrying Flag Extractor (man & --help) ---
 
@@ -798,12 +696,13 @@
        (str "!yamlscript/v0/data\n" body)
        body))))
 
-(defn- attach-cached-prov [cache-atom top-pre dpkg-mtime dpkg-map]
+(defn- attach-cached-prov [cache-atom top-pre pm-name dpkg-mtime dpkg-map]
   (let [need-prov (reduce (fn [acc {:keys [cmd realpath mtime]}]
                             (let [c (get @cache-atom realpath)]
                               (if (and c
                                        (= (get c "schema_version") 3)
                                        (= (get c "mtime") mtime)
+                                       (= (get c "pm") pm-name)
                                        (= (get c "dpkg_status_mtime") dpkg-mtime))
                                 (assoc acc cmd {:package (get c "package")
                                                 :manager (get c "manager")
@@ -849,6 +748,7 @@
         before-cache @cache-atom
         need-dpkg? (or (not fast-exact?) verbose?)
         dpkg-map (when need-dpkg? (load-dpkg-status))
+        pm-name (name (pkg/detect-pm))
         dpkg-mtime (if verbose? (dpkg-status-mtime) -1)
         gathered (when-not fast-exact?
                    (gather-candidates q-info strat dpkg-map path-execs))
@@ -862,7 +762,7 @@
                        (take (max 10 (* eff-limit 3)))
                        (mapv #(resolve-exec-info (get path-execs (:cmd %))))))
         {:keys [prov-map fetched-cmds]} (if need-dpkg?
-                                          (attach-cached-prov cache-atom top-pre dpkg-mtime dpkg-map)
+                                          (attach-cached-prov cache-atom top-pre pm-name dpkg-mtime dpkg-map)
                                           {:prov-map {} :fetched-cmds #{}})
         enriched (mapv (fn [exec-info]
                          (let [cmd (:cmd exec-info)
@@ -871,7 +771,9 @@
                                _ (when (and verbose? (contains? fetched-cmds cmd) prov)
                                    (swap! cache-atom update (:realpath exec-info)
                                           (fn [rec]
-                                            (cond-> (assoc (or rec {}) "dpkg_status_mtime" dpkg-mtime)
+                                            (cond-> (assoc (or rec {})
+                                                           "pm" pm-name
+                                                           "dpkg_status_mtime" dpkg-mtime)
                                               (:package prov) (assoc "package" (:package prov))
                                               (:manager prov) (assoc "manager" (:manager prov))
                                               (:version prov) (assoc "version" (:version prov))
@@ -891,7 +793,7 @@
                                               (if (str/starts-with? (:interface_source iface) "man(")
                                                 (or (:has_man_page weights) 10)
                                                 0)
-                                              (if (= "dpkg" (:manager prov))
+                                              (if (and (:manager prov) (not= "path" (:manager prov)))
                                                 (or (:dpkg_managed weights) 8)
                                                 0))]
                            {:cmd cmd
@@ -970,8 +872,9 @@
                     exact-match? (or (:exact_binary_limit strat) 1)
                     :else (or (:default_limit strat) 2))
         v? (boolean verbose?)
+        pm-key (when v? (pkg/detect-pm))
         dk-mtime (if v? (dpkg-status-mtime) -1)
-        cache-key [norm-int norm-kw eff-limit v? (int (or max-flags 0)) path-sig dk-mtime]
+        cache-key [norm-int norm-kw eff-limit v? (int (or max-flags 0)) path-sig pm-key dk-mtime]
         hit (get @response-cache cache-key)]
     (if (and hit (< now (long (:expires-ms hit))))
       (:yaml hit)
