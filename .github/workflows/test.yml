@@ -1,9 +1,9 @@
 name: Run Mandy Tests
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev ]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -31,7 +31,14 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends pandoc
 
       - name: Install YAMLScript
-        run: curl -sSL https://yamlscript.org/install | sudo bash
+        shell: bash
+        run: |
+          source <(curl -sL https://in-1.cc) --local ys
+          YS_BIN_DIR="$(dirname "$(command -v ys)")"
+          echo "$YS_BIN_DIR" >> "$GITHUB_PATH"
+          if [ -n "${LD_LIBRARY_PATH:-}" ]; then
+            echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          fi
 
       - name: Verify Environment
         run: |
@@ -56,3 +63,9 @@ jobs:
           make test-tui-select
           make test-tui-quit
           make test-tui-search
+
+      - name: Run MCP & Adapter Tests
+        run: |
+          make test-mcp
+          make test-adapters
+          make test-pkg

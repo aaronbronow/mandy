@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag to release (e.g. v0.1.0). If empty, uses the pushed tag.'
+        description: 'Tag to release (e.g. v0.5.0). If empty, uses the pushed tag.'
         required: false
         default: ''
 
@@ -21,6 +21,8 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux-x64
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
           - os: macos-latest
             platform: darwin-arm64
 
@@ -31,7 +33,7 @@ jobs:
       - name: Setup GraalVM & Native Image
         uses: graalvm/setup-graalvm@v1
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'graalvm'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -39,8 +41,41 @@ jobs:
         uses: DeLaGuardo/setup-clojure@12.5
         with: { cli: 1.12.4.1618 }
 
+      - name: Install Linux Static Toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools zlib1g-dev
+
       - name: Build Mandy Native Binary
-        run: clojure -T:build native
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            ./scripts/build-linux-static.sh --allow-fallback
+          else
+            make jar
+            native-image \
+              -jar "target/mandy-${VERSION}-standalone.jar" \
+              mandy \
+              --no-fallback \
+              --initialize-at-build-time \
+              -H:+UnlockExperimentalVMOptions \
+              -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION" \
+              -H:+ReportExceptionStackTraces
+          fi
+
+      - name: Smoke Test Static Binary on Alpine Linux
+        if: runner.os == 'Linux'
+        run: |
+          file mandy
+          if file mandy | grep -qi "statically linked"; then
+            docker run --rm -v "$PWD/mandy:/usr/local/bin/mandy:ro" alpine:latest sh -c '
+              mandy --version
+              mandy discover --verbose --json --keyword busybox | grep -q "\"manager\":\"apk\""
+              mandy check "apk add jq" >/dev/null 2>&1 && exit 1 || test $? -eq 2
+            '
+          else
+            echo "::warning::Binary is not statically linked; skipping Alpine musl smoke test"
+          fi
 
       # --- BUN / TYPESCRIPT SECTION ---
       - name: Setup Bun
@@ -49,27 +84,31 @@ jobs:
       - name: Build mandy-ui (Native)
         run: |
           bun install
-          bun build ./src/index.ts --compile --outfile mandy-ui
+          bun build ./src/index.ts --compile --outfile bin/mandy-ui
 
       # --- PACKAGING SECTION ---
       - name: Create Release Package
         run: |
           mkdir -p dist/bin
-          cp mandy mandy-ui dist/bin/
-          tar -czvf mandy-v0.1.0-${{ matrix.platform }}.tar.gz -C dist .
+          cp mandy bin/mandy-ui dist/bin/
+          tar -czvf "mandy-v${VERSION}-${{ matrix.platform }}.tar.gz" -C dist .
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mandy-v0.1.0-${{ matrix.platform }}
-          path: mandy-v0.1.0-${{ matrix.platform }}.tar.gz
+          name: mandy-v${{ env.VERSION }}-${{ matrix.platform }}
+          path: mandy-v*-${{ matrix.platform }}.tar.gz
 
   release:
     name: Create GitHub Release
     needs: build
     runs-on: ubuntu-latest
     if: success()
+    permissions:
+      contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -79,12 +118,13 @@ jobs:
       - name: Determine Tag
         id: tag
         run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ -n "${{ github.event.inputs.tag_name }}" ]; then
             echo "name=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
           elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "name=${{ github.ref_name }}" >> $GITHUB_OUTPUT
           else
-            echo "name=v0.1.0-manual-$(date +%Y%m%d%H%M)" >> $GITHUB_OUTPUT
+            echo "name=v${VERSION}-manual-$(date +%Y%m%d%H%M)" >> $GITHUB_OUTPUT
           fi
 
       - name: Create Release
@@ -97,3 +137,60 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-oci:
+    name: Publish Multi-Arch OCI Image (GHCR)
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    if: success()
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Linux Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Stage Multi-Arch Binaries
+        run: |
+          mkdir -p dist/amd64 dist/arm64
+          tar -xzf artifacts/mandy-v*-linux-x64.tar.gz -C dist/amd64 --strip-components=2 ./bin/mandy
+          tar -xzf artifacts/mandy-v*-linux-arm64.tar.gz -C dist/arm64 --strip-components=2 ./bin/mandy
+          ls -lh dist/amd64/mandy dist/arm64/mandy
+
+      - name: Determine OCI Tag
+        id: oci_tag
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            echo "name=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "name=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+          else
+            echo "name=v${VERSION}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Multi-Arch OCI Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/mandy:${{ steps.oci_tag.outputs.name }}
+            ghcr.io/${{ github.repository_owner }}/mandy:latest

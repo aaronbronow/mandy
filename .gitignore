@@ -6,9 +6,12 @@ target
 .cache
 /mandy
 .mandy_payload_path
-/bin
+/bin/*
+!/bin/mandy
 *.jar
 .zcompdump*
 src/*.js
 src/*.d.ts
 src/*.map
+__pycache__/
+*.pyc
