@@ -21,8 +21,11 @@ Mandy ships **one universal native binary per `(OS, Arch)`** with runtime OS and
 
 ---
 
-## Phase 2 — macOS (`v0.6.0`)
-**Goal:** First-class `darwin-arm64` support with BSD-aware guardrails and Homebrew distribution.
+## Phase 2 — macOS & Zero-Drift Shims (`v0.6.0`)
+**Goal:** First-class `darwin-arm64` support with BSD-aware guardrails, Homebrew distribution, and zero-drift embedded shims.
+- [ ] **Embedded Bash Init (`mandy init bash`)**: Embed `adapters/bash/mandy-cnf.sh` as a GraalVM resource so users add `eval "$(mandy init bash)"` to `~/.bashrc` with zero copied-file drift.
+- [ ] **Embedded Skill (`mandy skill` / `mandy://skill`)**: Print or serve via MCP `resources/read` the current embedded `SKILL.md` directly from the binary.
+- [ ] **Self-Updater (`mandy upgrade`)**: Optional one-command updater from GitHub Releases for non-Homebrew Linux hosts.
 - [ ] **Homebrew Provenance Provider**: Resolve `brew` Cellar symlinks for `--verbose` metadata on macOS / Linuxbrew.
 - [ ] **GNU vs. BSD Gating (`check.clj`)**: Gate GNU-specific `tar` / `sed` / `man -l` rules by detected OS/tool flavor (BSD `tar`, `sed -i ''`).
 - [ ] **Homebrew Tap**: Publish `aaronbronow/homebrew-tap` formula wrapping the GitHub Release tarballs.
