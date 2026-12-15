@@ -33,7 +33,7 @@ jobs:
       - name: Install YAMLScript
         shell: bash
         run: |
-          source <(curl -sL https://in-1.cc) --local ys libys
+          source <(curl -sL https://in-1.cc) --local ys
           YS_BIN_DIR="$(dirname "$(command -v ys)")"
           echo "$YS_BIN_DIR" >> "$GITHUB_PATH"
           if [ -n "${LD_LIBRARY_PATH:-}" ]; then
