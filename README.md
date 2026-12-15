@@ -1,4 +1,4 @@
-# 🌿 Mandy (Manual Discovery) v0.5.0
+# 🌿 Mandy (Manual Discovery) v0.6.0
 
 Mandy is a manual discovery tool that turns crusty man pages into structured, interactive command injectors. It uses a **Polyglot Wrapper Architecture**: a high-performance **Clojure** native binary handles the heavy parsing and source-mapping, while a **Bun/TypeScript** TUI provides the interactive experience.
 

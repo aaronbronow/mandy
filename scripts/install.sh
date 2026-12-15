@@ -47,7 +47,7 @@ TEMP_DIR=$(mktemp -d)
 if [ "$VERSION" = "latest" ]; then
     LATEST_TAG="$(curl -fsSL "https://api.github.com/repos/${OWNER}/${REPO}/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
     RELEASE_VER="${LATEST_TAG#v}"
-    RELEASE_VER="${RELEASE_VER:-0.5.0}"
+    RELEASE_VER="${RELEASE_VER:-0.6.0}"
     TARBALL="mandy-v${RELEASE_VER}-${TARGET}.tar.gz"
     URL="https://github.com/${OWNER}/${REPO}/releases/latest/download/${TARBALL}"
 else
