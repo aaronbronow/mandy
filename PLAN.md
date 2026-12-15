@@ -13,11 +13,11 @@ Mandy ships **one universal native binary per `(OS, Arch)`** with runtime OS and
 
 ## Phase 1 — Universal Linux (`v0.5.0`)
 **Goal:** Run one static Linux binary across Ubuntu, Debian, Alpine (`musl`), Fedora/RHEL, Arch, Unraid, WSL2, and `scratch`/distroless containers.
-- [ ] **Runtime Package-Manager Provenance (`src/clj/mandy/pkg.clj`)**: Auto-detect `dpkg`, `apk` (`/lib/apk/db/installed`), `pacman` (`/var/lib/pacman/local`), `rpm`, or `path` fallback at runtime with zero overhead in default Lean mode.
-- [ ] **POSIX Strategy & Guardrails**: Rename/generalize `plugins/posix_discovery.ys` (with `ubuntu_discovery.ys` fallback) and expand `blocked_package_managers` (`apt`, `apk`, `dnf`, `yum`, `pacman`, `zypper`, `brew`, `pip`, `npm`, `cargo`).
-- [ ] **Distro-Agnostic Runtime Skill**: Add `skills/mandy-cli-discovery/SKILL.md` while keeping `mandy-ubuntu-discovery` compatible.
-- [ ] **Static `musl` Linux Builds**: Build `linux-x64` and `linux-arm64` static binaries (`scripts/build-linux-static.sh` + `.github/workflows/release.yml`).
-- [ ] **Minimal OCI Image (`Dockerfile`)**: `FROM scratch` image for `ghcr.io/aaronbronow/mandy` so containers can do `COPY --from=ghcr.io/aaronbronow/mandy:latest /mandy /usr/local/bin/mandy`.
+- [x] **Runtime Package-Manager Provenance (`src/clj/mandy/pkg.clj`)**: Auto-detect `dpkg`, `apk` (`/lib/apk/db/installed`), `pacman` (`/var/lib/pacman/local`), `rpm`, or `path` fallback at runtime with zero overhead in default Lean mode.
+- [x] **POSIX Strategy & Guardrails**: Rename/generalize `plugins/posix_discovery.ys` (with `ubuntu_discovery.ys` fallback) and expand `blocked_package_managers` (`apt`, `apk`, `dnf`, `yum`, `pacman`, `zypper`, `brew`, `pip`, `npm`, `cargo`).
+- [x] **Distro-Agnostic Runtime Skill**: Add `skills/mandy-cli-discovery/SKILL.md` while keeping `mandy-ubuntu-discovery` compatible.
+- [x] **Static `musl` Linux Builds**: Build `linux-x64` and `linux-arm64` static binaries (`scripts/build-linux-static.sh` + `.github/workflows/release.yml`).
+- [x] **Minimal OCI Image (`Dockerfile`)**: `FROM scratch` image for `ghcr.io/aaronbronow/mandy` so containers can do `COPY --from=ghcr.io/aaronbronow/mandy:latest /mandy /usr/local/bin/mandy`.
 
 ---
 

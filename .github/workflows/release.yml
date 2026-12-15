@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag to release (e.g. v0.4.0). If empty, uses the pushed tag.'
+        description: 'Tag to release (e.g. v0.5.0). If empty, uses the pushed tag.'
         required: false
         default: ''
 
@@ -63,6 +63,20 @@ jobs:
               -H:+ReportExceptionStackTraces
           fi
 
+      - name: Smoke Test Static Binary on Alpine Linux
+        if: runner.os == 'Linux'
+        run: |
+          file mandy
+          if file mandy | grep -qi "statically linked"; then
+            docker run --rm -v "$PWD/mandy:/usr/local/bin/mandy:ro" alpine:latest sh -c '
+              mandy --version
+              mandy discover --verbose --json --keyword busybox | grep -q "\"manager\":\"apk\""
+              mandy check "apk add jq" >/dev/null 2>&1 && exit 1 || test $? -eq 2
+            '
+          else
+            echo "::warning::Binary is not statically linked; skipping Alpine musl smoke test"
+          fi
+
       # --- BUN / TYPESCRIPT SECTION ---
       - name: Setup Bun
         uses: oven-sh/setup-bun@v1
@@ -90,6 +104,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: success()
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -121,3 +137,60 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-oci:
+    name: Publish Multi-Arch OCI Image (GHCR)
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    if: success()
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Linux Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Stage Multi-Arch Binaries
+        run: |
+          mkdir -p dist/amd64 dist/arm64
+          tar -xzf artifacts/mandy-v*-linux-x64.tar.gz -C dist/amd64 --strip-components=2 ./bin/mandy
+          tar -xzf artifacts/mandy-v*-linux-arm64.tar.gz -C dist/arm64 --strip-components=2 ./bin/mandy
+          ls -lh dist/amd64/mandy dist/arm64/mandy
+
+      - name: Determine OCI Tag
+        id: oci_tag
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            echo "name=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "name=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+          else
+            echo "name=v${VERSION}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Multi-Arch OCI Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/mandy:${{ steps.oci_tag.outputs.name }}
+            ghcr.io/${{ github.repository_owner }}/mandy:latest

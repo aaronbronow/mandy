@@ -9,6 +9,12 @@ Install Mandy once, then pick the integration mode that matches your harness and
 curl -sSL https://raw.githubusercontent.com/aaronbronow/mandy/main/scripts/install.sh | bash
 ```
 
+### Container Images (GHCR Multi-Arch Static Binary)
+```dockerfile
+COPY --from=ghcr.io/aaronbronow/mandy:latest /mandy /usr/local/bin/mandy
+COPY --from=ghcr.io/aaronbronow/mandy:latest /adapters/bash/mandy-cnf.sh /etc/profile.d/mandy-cnf.sh
+```
+
 ### Build from Source
 ```bash
 git clone https://github.com/aaronbronow/mandy.git
@@ -130,5 +136,5 @@ Source [adapters/bash/mandy-cnf.sh](./adapters/bash/mandy-cnf.sh) in `~/.bashrc`
 
 ## 6. Choosing the Right Runtime Skill
 
-- **MCP-only clients** (Open WebUI, OpenCode, Goose, Pi): attach [skills/mandy-ubuntu-discovery/SKILL.md](./skills/mandy-ubuntu-discovery/SKILL.md).
+- **MCP-only clients** (Open WebUI, OpenCode, Goose, Pi): attach [skills/mandy-cli-discovery/SKILL.md](./skills/mandy-cli-discovery/SKILL.md) (universal POSIX/Linux) or [skills/mandy-ubuntu-discovery/SKILL.md](./skills/mandy-ubuntu-discovery/SKILL.md) (legacy alias).
 - **Hook-enabled clients** (Claude Code, Gemini CLI with `preflight` + `check` hooks): attach [skills/mandy-ubuntu-hooks/SKILL.md](./skills/mandy-ubuntu-hooks/SKILL.md).

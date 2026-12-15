@@ -21,7 +21,7 @@
                                 (try (str/trim (slurp f)) (catch Exception _ nil))))
                             [(some-> (System/getenv "MANDY_ROOT") (io/file "VERSION"))
                              (io/file (System/getProperty "user.dir") "VERSION")])
-            v (first (remove str/blank? [from-res from-disk "0.4.0"]))]
+            v (first (remove str/blank? [from-res from-disk "0.5.0"]))]
         (reset! version-cache v)
         v)))
 
