@@ -25,6 +25,9 @@ jar: $(UBER-JAR)
 # 1. Clojure Component (Native Image)
 mandy-cli: mandy
 
+mandy-static: $(UBER-JAR) $(GRAALVM)
+	./scripts/build-linux-static.sh --allow-fallback
+
 # 2. TUI Component (Compiled Bun Binary)
 mandy-ui: $(BUN)
 	bun install
@@ -37,16 +40,16 @@ mandy: $(UBER-JAR) $(GRAALVM)
 	  --no-fallback \
 	  --initialize-at-build-time \
 	  -H:+UnlockExperimentalVMOptions \
-	  -H:IncludeResources="(base|ubuntu_discovery)\\.ys|VERSION" \
+	  -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION" \
 	  -H:+ReportExceptionStackTraces
 	@echo "Created mandy native binary"
 
-$(UBER-JAR): $(CLOJURE) VERSION src/clj/mandy/strategy.clj src/clj/mandy/ubuntu.clj src/clj/mandy/check.clj src/clj/mandy/mcp.clj src/clj/mandy/main.clj plugins/base.clj plugins/base.ys plugins/ubuntu_discovery.ys
+$(UBER-JAR): $(CLOJURE) VERSION src/clj/mandy/strategy.clj src/clj/mandy/pkg.clj src/clj/mandy/ubuntu.clj src/clj/mandy/check.clj src/clj/mandy/mcp.clj src/clj/mandy/main.clj plugins/base.clj plugins/base.ys plugins/posix_discovery.ys plugins/ubuntu_discovery.ys
 	rm -rf target/uber target/classes
 	mkdir -p target/uber target/classes
 	cp plugins/* target/classes/
 	cp VERSION target/classes/VERSION
-	clojure -M -e "(binding [*compile-path* \"target/classes\"] (compile 'mandy.strategy) (compile 'mandy.ubuntu) (compile 'mandy.check) (compile 'mandy.mcp) (compile 'mandy.main))"
+	clojure -M -e "(binding [*compile-path* \"target/classes\"] (compile 'mandy.strategy) (compile 'mandy.pkg) (compile 'mandy.ubuntu) (compile 'mandy.check) (compile 'mandy.mcp) (compile 'mandy.main))"
 	for j in $$(clojure -Spath | tr ':' '\n' | grep '\.jar$$'); do \
 	  (cd target/uber && jar xf "$$j"); \
 	done
@@ -61,7 +64,7 @@ clean::
 	rm -rf target
 	rm -f mandy
 
-test: test-debug test-sanitized test-tokens test-tui-select test-tui-quit test-tui-search test-ubuntu test-mcp test-adapters
+test: test-debug test-sanitized test-tokens test-tui-select test-tui-quit test-tui-search test-ubuntu test-mcp test-adapters test-pkg
 
 test-mcp: $(UBER-JAR)
 	python3 test/test_mcp.py
@@ -69,6 +72,9 @@ test-mcp: $(UBER-JAR)
 test-adapters: $(UBER-JAR)
 	python3 test/test_adapters.py
 	bash test/test_bash_cnf.sh
+
+test-pkg: $(UBER-JAR)
+	python3 test/test_pkg.py
 
 test-ubuntu: mandy
 	./mandy discover --intent "case insensitive regex search by file type" --keyword rg

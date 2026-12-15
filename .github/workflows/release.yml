@@ -21,6 +21,8 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux-x64
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
           - os: macos-latest
             platform: darwin-arm64
 
@@ -39,19 +41,27 @@ jobs:
         uses: DeLaGuardo/setup-clojure@12.5
         with: { cli: 1.12.4.1618 }
 
+      - name: Install Linux Static Toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools zlib1g-dev
+
       - name: Build Mandy Native Binary
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
           echo "VERSION=$VERSION" >> $GITHUB_ENV
-          make jar
-          native-image \
-            -jar "target/mandy-${VERSION}-standalone.jar" \
-            mandy \
-            --no-fallback \
-            --initialize-at-build-time \
-            -H:+UnlockExperimentalVMOptions \
-            -H:IncludeResources="(base|ubuntu_discovery)\\.ys|VERSION" \
-            -H:+ReportExceptionStackTraces
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            ./scripts/build-linux-static.sh --allow-fallback
+          else
+            make jar
+            native-image \
+              -jar "target/mandy-${VERSION}-standalone.jar" \
+              mandy \
+              --no-fallback \
+              --initialize-at-build-time \
+              -H:+UnlockExperimentalVMOptions \
+              -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION" \
+              -H:+ReportExceptionStackTraces
+          fi
 
       # --- BUN / TYPESCRIPT SECTION ---
       - name: Setup Bun

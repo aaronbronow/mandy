@@ -482,7 +482,10 @@
              (when (and (not builtin?) (not pseudo-token?))
                ;; Package manager install block
                (when (and block-pkg-installs? (contains? blocked-pms cname)
-                          (some #{"install" "-i" "upgrade"} args))
+                          (some #(or (contains? #{"install" "add" "-i" "-S" "upgrade"} %)
+                                     (and (str/starts-with? % "-S")
+                                          (not (contains? #{"-Ss" "-Si" "-Sl" "-Sg" "-Sq"} %))))
+                                args))
                  (swap! findings conj
                         {:code "PACKAGE_INSTALL_BLOCKED"
                          :severity "block"

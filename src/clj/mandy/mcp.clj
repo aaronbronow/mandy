@@ -16,7 +16,7 @@
                               :keyword {:type "string"
                                         :description "Optional binary name or topic (e.g. 'rsync', 'fd', 'ys')"}
                               :verbose {:type "boolean"
-                                        :description "Include full dpkg package and version metadata (default false)"}}
+                                        :description "Include full package manager provenance and version metadata (default false)"}}
                  :required ["intent"]}})
 
 (def ^:private check-tool-definition
@@ -28,7 +28,7 @@
                               :require_dry_run_preview {:type "boolean"
                                                         :description "Require prior --dry-run preview before rsync --delete (default true)"}
                               :block_package_installs {:type "boolean"
-                                                      :description "Block apt/dpkg/pip/npm install commands (default true)"}
+                                                      :description "Block package manager install commands (apt, apk, dnf, pacman, brew, pip, npm) (default true)"}
                               :enrich {:type "boolean"
                                        :description "Attach Lean YAML tool/flag hints when blocked (default true)"}}
                  :required ["command"]}})

@@ -68,3 +68,4 @@ jobs:
         run: |
           make test-mcp
           make test-adapters
+          make test-pkg
