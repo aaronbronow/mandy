@@ -8,6 +8,23 @@
 
 (defonce ^:private strategy-cache (atom nil))
 
+(defonce ^:private version-cache (atom nil))
+
+(defn app-version
+  "Return the unified Mandy SemVer string from embedded VERSION resource or repo VERSION file."
+  []
+  (or @version-cache
+      (let [from-res (when-let [r (io/resource "VERSION")]
+                       (try (str/trim (slurp r)) (catch Exception _ nil)))
+            from-disk (some (fn [^File f]
+                              (when (and f (.exists f) (.isFile f))
+                                (try (str/trim (slurp f)) (catch Exception _ nil))))
+                            [(some-> (System/getenv "MANDY_ROOT") (io/file "VERSION"))
+                             (io/file (System/getProperty "user.dir") "VERSION")])
+            v (first (remove str/blank? [from-res from-disk "0.4.0"]))]
+        (reset! version-cache v)
+        v)))
+
 (def ^:private default-strategy
   {:man_sections [1 6 8]
    :max_candidates 5

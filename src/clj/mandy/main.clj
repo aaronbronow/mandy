@@ -6,7 +6,8 @@
             [clojure.java.shell :refer [sh]]
             [mandy.ubuntu :as ubuntu]
             [mandy.check :as check]
-            [mandy.mcp :as mcp])
+            [mandy.mcp :as mcp]
+            [mandy.strategy :as strategy])
   (:import [java.lang ProcessBuilder]
            [java.lang ProcessBuilder$Redirect])
   (:gen-class))
@@ -64,7 +65,7 @@
          distinct)))
 
 (defn display-help []
-  (println "🌿 Mandy - Manual Discovery Tool (Beta 0.4 Ubuntu)")
+  (println (str "🌿 Mandy - Manual Discovery Tool (v" (strategy/app-version) ")"))
   (println "")
   (println "Usage:")
   (println "  mandy <command>                 Start interactive TUI")
@@ -94,6 +95,7 @@
   (println "General Options:")
   (println "  -d, --debug               Output raw YAMLScript and exit")
   (println "  -s, --strip               Output sanitized YAMLScript (condensed whitespace)")
+  (println "  -v, --version             Show version and exit")
   (println "  -h, --help                Show this help message"))
 
 (defn- parse-discover-opts [args]
@@ -214,6 +216,10 @@
 
 (defn -main [& args]
   (cond
+    (#{"-v" "--version"} (first args))
+    (do (println (str "mandy " (strategy/app-version)))
+        (System/exit 0))
+
     (= "mcp" (first args))
     (let [expose-check? (boolean (some #{"--expose-check"} (rest args)))]
       (mcp/serve-stdio! {:expose-check? expose-check?})

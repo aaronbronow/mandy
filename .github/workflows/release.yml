@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag to release (e.g. v0.1.0). If empty, uses the pushed tag.'
+        description: 'Tag to release (e.g. v0.4.0). If empty, uses the pushed tag.'
         required: false
         default: ''
 
@@ -41,14 +41,16 @@ jobs:
 
       - name: Build Mandy Native Binary
         run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
           make jar
           native-image \
-            -jar target/mandy-0.1.0-standalone.jar \
+            -jar "target/mandy-${VERSION}-standalone.jar" \
             mandy \
             --no-fallback \
             --initialize-at-build-time \
             -H:+UnlockExperimentalVMOptions \
-            -H:IncludeResources="(base|ubuntu_discovery)\\.ys" \
+            -H:IncludeResources="(base|ubuntu_discovery)\\.ys|VERSION" \
             -H:+ReportExceptionStackTraces
 
       # --- BUN / TYPESCRIPT SECTION ---
@@ -65,13 +67,13 @@ jobs:
         run: |
           mkdir -p dist/bin
           cp mandy bin/mandy-ui dist/bin/
-          tar -czvf mandy-v0.1.0-${{ matrix.platform }}.tar.gz -C dist .
+          tar -czvf "mandy-v${VERSION}-${{ matrix.platform }}.tar.gz" -C dist .
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mandy-v0.1.0-${{ matrix.platform }}
-          path: mandy-v0.1.0-${{ matrix.platform }}.tar.gz
+          name: mandy-v${{ env.VERSION }}-${{ matrix.platform }}
+          path: mandy-v*-${{ matrix.platform }}.tar.gz
 
   release:
     name: Create GitHub Release
@@ -79,6 +81,8 @@ jobs:
     runs-on: ubuntu-latest
     if: success()
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -88,12 +92,13 @@ jobs:
       - name: Determine Tag
         id: tag
         run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ -n "${{ github.event.inputs.tag_name }}" ]; then
             echo "name=${{ github.event.inputs.tag_name }}" >> $GITHUB_OUTPUT
           elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "name=${{ github.ref_name }}" >> $GITHUB_OUTPUT
           else
-            echo "name=v0.1.0-manual-$(date +%Y%m%d%H%M)" >> $GITHUB_OUTPUT
+            echo "name=v${VERSION}-manual-$(date +%Y%m%d%H%M)" >> $GITHUB_OUTPUT
           fi
 
       - name: Create Release

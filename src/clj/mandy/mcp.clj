@@ -57,7 +57,7 @@
           (reset! session-state {:previewed #{}})
           (jsonrpc-result id {:protocolVersion "2024-11-05"
                               :capabilities {:tools {}}
-                              :serverInfo {:name "mandy" :version "0.4.0-ubuntu"}
+                              :serverInfo {:name "mandy" :version (strategy/app-version)}
                               :instructions (if expose-check?
                                               "Use discover_local_tool before running unfamiliar, specialized, or unverified Linux CLI commands (instead of probing with which, man, or --help) and immediately after any exit 127 or unknown-flag error; never invoke a binary under NOT_INSTALLED. Call check_local_command before executing archive, sync, recursive, destructive, or package-install shell commands."
                                               "Use discover_local_tool before running unfamiliar, specialized, or unverified Linux CLI commands (instead of probing with which, man, or --help) and immediately after any exit 127 or unknown-flag error. Never invoke a binary returned under NOT_INSTALLED.")}))

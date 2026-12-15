@@ -2,7 +2,7 @@
 title: Mandy Ubuntu Discovery & Guardrail Filter
 author: aaronbronow
 author_url: https://github.com/aaronbronow/mandy
-version: 0.1.0
+version: 0.4.0
 description: Optional Open WebUI Filter Function that runs Mandy preflight on user prompts and validates proposed shell commands via `mandy check --json --enrich` without touching admin system prompts. Zero-overhead pass-through when disabled or when Mandy is unreachable.
 """
 

@@ -1,4 +1,4 @@
-VERSION := 0.1.0
+VERSION := $(shell tr -d '[:space:]' < VERSION)
 
 R := https://github.com/makeplus/makes
 M := .cache/makes
@@ -37,14 +37,15 @@ mandy: $(UBER-JAR) $(GRAALVM)
 	  --no-fallback \
 	  --initialize-at-build-time \
 	  -H:+UnlockExperimentalVMOptions \
-	  -H:IncludeResources="(base|ubuntu_discovery)\\.ys" \
+	  -H:IncludeResources="(base|ubuntu_discovery)\\.ys|VERSION" \
 	  -H:+ReportExceptionStackTraces
 	@echo "Created mandy native binary"
 
-$(UBER-JAR): $(CLOJURE) src/clj/mandy/strategy.clj src/clj/mandy/ubuntu.clj src/clj/mandy/check.clj src/clj/mandy/mcp.clj src/clj/mandy/main.clj plugins/base.clj plugins/base.ys plugins/ubuntu_discovery.ys
+$(UBER-JAR): $(CLOJURE) VERSION src/clj/mandy/strategy.clj src/clj/mandy/ubuntu.clj src/clj/mandy/check.clj src/clj/mandy/mcp.clj src/clj/mandy/main.clj plugins/base.clj plugins/base.ys plugins/ubuntu_discovery.ys
 	rm -rf target/uber target/classes
 	mkdir -p target/uber target/classes
 	cp plugins/* target/classes/
+	cp VERSION target/classes/VERSION
 	clojure -M -e "(binding [*compile-path* \"target/classes\"] (compile 'mandy.strategy) (compile 'mandy.ubuntu) (compile 'mandy.check) (compile 'mandy.mcp) (compile 'mandy.main))"
 	for j in $$(clojure -Spath | tr ':' '\n' | grep '\.jar$$'); do \
 	  (cd target/uber && jar xf "$$j"); \

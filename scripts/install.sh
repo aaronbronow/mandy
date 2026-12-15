@@ -44,11 +44,15 @@ echo -e "Detected platform: ${BLUE}${TARGET}${NC}"
 
 # --- Download & Install ---
 TEMP_DIR=$(mktemp -d)
-TARBALL="mandy-v0.1.0-${TARGET}.tar.gz" # Note: Beta 0.1 hardcoded for now, should be dynamic for production
-
 if [ "$VERSION" = "latest" ]; then
+    LATEST_TAG="$(curl -fsSL "https://api.github.com/repos/${OWNER}/${REPO}/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1 || true)"
+    RELEASE_VER="${LATEST_TAG#v}"
+    RELEASE_VER="${RELEASE_VER:-0.4.0}"
+    TARBALL="mandy-v${RELEASE_VER}-${TARGET}.tar.gz"
     URL="https://github.com/${OWNER}/${REPO}/releases/latest/download/${TARBALL}"
 else
+    RELEASE_VER="${VERSION#v}"
+    TARBALL="mandy-v${RELEASE_VER}-${TARGET}.tar.gz"
     URL="https://github.com/${OWNER}/${REPO}/releases/download/${VERSION}/${TARBALL}"
 fi
 
@@ -94,5 +98,5 @@ fi
 # --- Cleanup ---
 rm -rf "$TEMP_DIR"
 
-echo -e "\n${GREEN}Successfully installed Mandy Beta 0.1!${NC}"
+echo -e "\n${GREEN}Successfully installed Mandy v${RELEASE_VER}!${NC}"
 echo -e "Run ${BLUE}mandy --help${NC} to get started."

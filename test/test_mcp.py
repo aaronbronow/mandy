@@ -3,10 +3,12 @@
 
 import json
 import os
+from pathlib import Path
 import subprocess
 import unittest
 
 MANDY_BIN = os.environ.get("MANDY_BIN", "./bin/mandy")
+EXPECTED_VERSION = (Path(__file__).resolve().parent.parent / "VERSION").read_text().strip()
 
 
 def run_mcp(extra_args, requests):
@@ -64,6 +66,7 @@ class TestMandyMCP(unittest.TestCase):
 
         self.assertEqual(init_res["protocolVersion"], "2024-11-05")
         self.assertEqual(init_res["serverInfo"]["name"], "mandy")
+        self.assertEqual(init_res["serverInfo"]["version"], EXPECTED_VERSION)
         instructions = init_res.get("instructions", "")
         self.assertTrue(instructions)
         self.assertNotIn("check_local_command", instructions)
