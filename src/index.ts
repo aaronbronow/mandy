@@ -378,9 +378,14 @@ async function main() {
             }
 
             if (searchMatches.length > 0) {
-                searchMatchIndex = 0;
+                const tokenLines = uniqueTokens
+                    .map(t => (viewMode === ViewMode.MAN ? t.line : t.yamlLine))
+                    .filter(l => l >= 0);
+                const firstTokenLine = tokenLines.length > 0 ? Math.min(...tokenLines) : 0;
+                const firstActionableIdx = searchMatches.findIndex(m => m.line >= firstTokenLine);
+                searchMatchIndex = firstActionableIdx !== -1 ? firstActionableIdx : 0;
                 updateActiveTokenFromMatch();
-                scrollToLineCentered(searchMatches[0].line);
+                scrollToLineCentered(searchMatches[searchMatchIndex]!.line);
             }
         };
 
