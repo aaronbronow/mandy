@@ -26,7 +26,7 @@ if command -v ys >/dev/null 2>&1; then
     echo -e "${GREEN}Found${NC}"
 else
     echo -e "${RED}Not Found${NC}"
-    echo -e "  Note: Mandy works best with YAMLScript. Install it via: curl -sSL https://yamlscript.org/install | bash"
+    echo -e "  Note: Mandy works best with YAMLScript. Install it via: source <(curl -sL https://in-1.cc) --local ys libys"
 fi
 
 # --- Platform Detection ---

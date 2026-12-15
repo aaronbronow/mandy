@@ -16,7 +16,7 @@ curl -sSL https://raw.githubusercontent.com/aaronbronow/mandy/main/scripts/insta
 - **Bun**: Required to build the TUI from source.
 - **YAMLScript**: Required for high-level data processing.
   ```bash
-  curl -sSL https://yamlscript.org/install | bash
+  source <(curl -sL https://in-1.cc) --local ys libys
   ```
 
 ### 3. Build from Source (Developers)
