@@ -7,7 +7,9 @@
             [mandy.ubuntu :as ubuntu]
             [mandy.check :as check]
             [mandy.mcp :as mcp]
-            [mandy.strategy :as strategy])
+            [mandy.shims :as shims]
+            [mandy.strategy :as strategy]
+            [mandy.upgrade :as upgrade])
   (:import [java.lang ProcessBuilder]
            [java.lang ProcessBuilder$Redirect])
   (:gen-class))
@@ -74,6 +76,9 @@
   (println "  mandy check [opts] <cmd>        PreToolUse guardrail check (exit 0 allow, 2 block)")
   (println "  mandy preflight [opts] <prompt> Zero-turn prompt preflight hints for absent/man-less CLIs")
   (println "  mandy mcp [--expose-check]      Start stdio JSON-RPC 2.0 MCP server")
+  (println "  mandy init <bash|zsh> [--bin <p>] Emit embedded shell command_not_found hook")
+  (println "  mandy skill [--mode mcp|hooks]    Print embedded runtime SKILL.md (--body-only)")
+  (println "  mandy upgrade [--check]           Check or self-upgrade binary from GitHub Releases")
   (println "  mandy -k <keyword>              CLI Deep Search (Agent-First Ubuntu YAML)")
   (println "  mandy -K <keyword>              TUI Deep Search across all manuals")
   (println "  mandy <file.md>                 Render local Markdown via pandoc")
@@ -224,6 +229,69 @@
     (let [expose-check? (boolean (some #{"--expose-check"} (rest args)))]
       (mcp/serve-stdio! {:expose-check? expose-check?})
       (System/exit 0))
+
+    (= "init" (first args))
+    (let [xs (rest args)
+          parsed (loop [rem xs shell nil bin-path nil help? false]
+                   (if (empty? rem)
+                     {:shell shell :bin-path bin-path :help? help?}
+                     (let [[a b & more] rem]
+                       (cond
+                         (#{"-h" "--help"} a) (recur (rest rem) shell bin-path true)
+                         (= "--bin" a) (recur more shell b help?)
+                         (nil? shell) (recur (rest rem) a bin-path help?)
+                         :else (recur (rest rem) shell bin-path help?)))))]
+      (when (:help? parsed)
+        (println "Usage: mandy init <bash|zsh> [--bin <path>]")
+        (System/exit 0))
+      (if-let [script (shims/init-script (:shell parsed) (:bin-path parsed))]
+        (do (print script)
+            (flush)
+            (System/exit 0))
+        (do (binding [*out* *err*]
+              (println "Usage: mandy init <bash|zsh> [--bin <path>]"))
+            (System/exit 1))))
+
+    (= "skill" (first args))
+    (let [xs (rest args)
+          parsed (loop [rem xs mode "mcp" body-only? false help? false]
+                   (if (empty? rem)
+                     {:mode mode :body-only? body-only? :help? help?}
+                     (let [[a b & more] rem]
+                       (cond
+                         (#{"-h" "--help"} a) (recur (rest rem) mode body-only? true)
+                         (#{"-m" "--mode"} a) (recur more (or b "") body-only? help?)
+                         (= "--body-only" a) (recur (rest rem) mode true help?)
+                         :else (recur (rest rem) mode body-only? help?)))))]
+      (when (:help? parsed)
+        (println "Usage: mandy skill [--mode mcp|hooks] [--body-only]")
+        (System/exit 0))
+      (if-let [content (shims/load-skill (:mode parsed) (:body-only? parsed))]
+        (do (print content)
+            (when-not (str/ends-with? content "\n") (println))
+            (flush)
+            (System/exit 0))
+        (do (binding [*out* *err*]
+              (println (str "Error: Unknown skill mode '" (:mode parsed) "'. Use 'mcp' or 'hooks'.")))
+            (System/exit 1))))
+
+    (= "upgrade" (first args))
+    (let [xs (rest args)
+          parsed (loop [rem xs opts {:check? false :dry-run? false :json? false :version nil :help? false}]
+                   (if (empty? rem)
+                     opts
+                     (let [[a b & more] rem]
+                       (cond
+                         (#{"-h" "--help"} a) (recur (rest rem) (assoc opts :help? true))
+                         (= "--check" a) (recur (rest rem) (assoc opts :check? true))
+                         (= "--dry-run" a) (recur (rest rem) (assoc opts :dry-run? true))
+                         (= "--json" a) (recur (rest rem) (assoc opts :json? true))
+                         (= "--version" a) (recur more (assoc opts :version b))
+                         :else (recur (rest rem) opts)))))]
+      (when (:help? parsed)
+        (println "Usage: mandy upgrade [--check] [--dry-run] [--json] [--version <tag>]")
+        (System/exit 0))
+      (System/exit (int (upgrade/run-upgrade! parsed))))
 
     (= "discover" (first args))
     (let [{:keys [intent keyword limit json? verbose? help?]} (parse-discover-opts (rest args))]

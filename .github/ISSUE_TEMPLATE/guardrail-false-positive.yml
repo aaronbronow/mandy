@@ -1,0 +1,40 @@
+name: Guardrail False Positive or Miss
+description: Report a command where `mandy check` gave a false positive or missed a destructive footgun.
+title: "[guardrail]: "
+labels: ["guardrail", "triage"]
+body:
+  - type: input
+    id: os_image
+    attributes:
+      label: OS / Distro & Container Image
+      description: e.g., Ubuntu 24.04, Alpine 3.20, ghcr.io/open-webui/open-terminal:latest
+      placeholder: "Ubuntu 24.04 / open-terminal:latest"
+    validations:
+      required: true
+  - type: input
+    id: harness_model
+    attributes:
+      label: Harness & Model (optional)
+      description: e.g., Open WebUI + Gemma 4, Claude Code, Gemini CLI
+      placeholder: "Open WebUI + gemma4:e2b"
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact Command Checked
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: mandy_output
+    attributes:
+      label: Output of `mandy check --json "<command>"`
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Briefly explain why this command should have passed or been flagged.
+    validations:
+      required: true

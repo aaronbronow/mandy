@@ -6,7 +6,16 @@ When an unknown command is invoked, `command_not_found_handle` prints the standa
 
 ## Drop-In Installation
 
-### User Shell (`~/.bashrc`)
+### Zero-Drift Single-Line Init (Recommended)
+```bash
+# Bash (~/.bashrc)
+eval "$(mandy init bash)"
+
+# Zsh (~/.zshrc)
+eval "$(mandy init zsh)"
+```
+
+### User Shell (`~/.bashrc`, file source)
 ```bash
 # Add to ~/.bashrc
 export MANDY_BIN="/path/to/mandy/bin/mandy" # optional if `mandy` is on $PATH

@@ -59,7 +59,7 @@ jobs:
               --no-fallback \
               --initialize-at-build-time \
               -H:+UnlockExperimentalVMOptions \
-              -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION" \
+              -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION|shims/.*" \
               -H:+ReportExceptionStackTraces
           fi
 
@@ -115,6 +115,12 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Generate Checksums
+        run: |
+          cd artifacts
+          sha256sum *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Determine Tag
         id: tag
         run: |
@@ -131,7 +137,9 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ steps.tag.outputs.name }}
-          files: artifacts/*.tar.gz
+          files: |
+            artifacts/*.tar.gz
+            artifacts/SHA256SUMS.txt
           generate_release_notes: true
           draft: false
           prerelease: false

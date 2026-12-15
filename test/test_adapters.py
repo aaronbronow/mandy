@@ -105,6 +105,31 @@ class TestAdapterManifestsAndHooks(unittest.TestCase):
         self.assertEqual(p_pre.returncode, 0)
         self.assertIn("NOT_INSTALLED:", p_pre.stdout)
 
+    def test_open_webui_docker_recipe_invariants(self):
+        owui_dir = REPO_ROOT / "adapters" / "open-webui"
+        dockerfile = (owui_dir / "Dockerfile").read_text()
+        compose = (owui_dir / "docker-compose.yml").read_text()
+        env_example = (owui_dir / ".env.example").read_text()
+
+        self.assertIn("ghcr.io/aaronbronow/mandy:latest", dockerfile)
+        self.assertIn("ghcr.io/open-webui/open-terminal:latest", dockerfile)
+        self.assertIn("BASH_ENV=/etc/profile.d/mandy-cnf.sh", dockerfile)
+        self.assertIn("mcp-proxy", dockerfile)
+
+        for token in (
+            "open-terminal:",
+            "mandy-mcp:",
+            "mcp-proxy",
+            "--stateless",
+            "--allowed-host",
+            "--expose-check",
+            "mandy-mcp:8001",
+        ):
+            self.assertIn(token, compose)
+
+        self.assertIn("OPEN_TERMINAL_API_KEY", env_example)
+        self.assertIn("MANDY_MCP_ALLOWED_HOST", env_example)
+
 
 class TestOpenWebUIFilter(unittest.TestCase):
     def setUp(self):

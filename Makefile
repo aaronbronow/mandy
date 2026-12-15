@@ -40,16 +40,20 @@ mandy: $(UBER-JAR) $(GRAALVM)
 	  --no-fallback \
 	  --initialize-at-build-time \
 	  -H:+UnlockExperimentalVMOptions \
-	  -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION" \
+	  -H:IncludeResources="(base|posix_discovery|ubuntu_discovery)\\.ys|VERSION|shims/.*" \
 	  -H:+ReportExceptionStackTraces
 	@echo "Created mandy native binary"
 
-$(UBER-JAR): $(CLOJURE) VERSION src/clj/mandy/strategy.clj src/clj/mandy/pkg.clj src/clj/mandy/ubuntu.clj src/clj/mandy/check.clj src/clj/mandy/mcp.clj src/clj/mandy/main.clj plugins/base.clj plugins/base.ys plugins/posix_discovery.ys plugins/ubuntu_discovery.ys
+$(UBER-JAR): $(CLOJURE) VERSION src/clj/mandy/strategy.clj src/clj/mandy/pkg.clj src/clj/mandy/ubuntu.clj src/clj/mandy/check.clj src/clj/mandy/shims.clj src/clj/mandy/upgrade.clj src/clj/mandy/mcp.clj src/clj/mandy/main.clj plugins/base.clj plugins/base.ys plugins/posix_discovery.ys plugins/ubuntu_discovery.ys adapters/bash/mandy-cnf.sh adapters/zsh/mandy-cnf.zsh skills/mandy-cli-discovery/SKILL.md skills/mandy-ubuntu-hooks/SKILL.md
 	rm -rf target/uber target/classes
-	mkdir -p target/uber target/classes
+	mkdir -p target/uber target/classes/shims
 	cp plugins/* target/classes/
 	cp VERSION target/classes/VERSION
-	clojure -M -e "(binding [*compile-path* \"target/classes\"] (compile 'mandy.strategy) (compile 'mandy.pkg) (compile 'mandy.ubuntu) (compile 'mandy.check) (compile 'mandy.mcp) (compile 'mandy.main))"
+	cp adapters/bash/mandy-cnf.sh target/classes/shims/mandy-cnf.sh
+	cp adapters/zsh/mandy-cnf.zsh target/classes/shims/mandy-cnf.zsh
+	cp skills/mandy-cli-discovery/SKILL.md target/classes/shims/skill-mcp.md
+	cp skills/mandy-ubuntu-hooks/SKILL.md target/classes/shims/skill-hooks.md
+	clojure -M -e "(binding [*compile-path* \"target/classes\"] (compile 'mandy.strategy) (compile 'mandy.pkg) (compile 'mandy.ubuntu) (compile 'mandy.check) (compile 'mandy.shims) (compile 'mandy.upgrade) (compile 'mandy.mcp) (compile 'mandy.main))"
 	for j in $$(clojure -Spath | tr ':' '\n' | grep '\.jar$$'); do \
 	  (cd target/uber && jar xf "$$j"); \
 	done
@@ -64,7 +68,7 @@ clean::
 	rm -rf target
 	rm -f mandy
 
-test: test-debug test-sanitized test-tokens test-tui-select test-tui-quit test-tui-search test-ubuntu test-mcp test-adapters test-pkg
+test: test-debug test-sanitized test-tokens test-tui-select test-tui-quit test-tui-search test-ubuntu test-mcp test-adapters test-pkg test-v06
 
 test-mcp: $(UBER-JAR)
 	python3 test/test_mcp.py
@@ -75,6 +79,9 @@ test-adapters: $(UBER-JAR)
 
 test-pkg: $(UBER-JAR)
 	python3 test/test_pkg.py
+
+test-v06: $(UBER-JAR)
+	python3 test/test_v06.py
 
 test-ubuntu: mandy
 	./mandy discover --intent "case insensitive regex search by file type" --keyword rg

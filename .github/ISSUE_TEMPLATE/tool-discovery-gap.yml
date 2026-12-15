@@ -1,0 +1,34 @@
+name: Tool Discovery or Flag Parse Gap
+description: Report a CLI tool where `mandy discover` missed an installed binary, package provenance, or flag.
+title: "[discovery]: "
+labels: ["discovery", "triage"]
+body:
+  - type: input
+    id: os_pkg
+    attributes:
+      label: OS / Distro & Package Manager
+      description: e.g., Debian 12 (dpkg), Alpine 3.20 (apk), Arch (pacman), Fedora (rpm)
+      placeholder: "Debian 12 (dpkg)"
+    validations:
+      required: true
+  - type: input
+    id: cli_tool
+    attributes:
+      label: CLI Tool / Keyword
+      placeholder: "e.g., rsync, busybox, fd"
+    validations:
+      required: true
+  - type: textarea
+    id: mandy_output
+    attributes:
+      label: Output of `mandy discover --keyword <cmd>`
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: What Was Missed or Mis-parsed?
+      description: Describe the missing alternative, flag, or package manager detail.
+    validations:
+      required: true
