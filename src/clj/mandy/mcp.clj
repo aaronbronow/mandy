@@ -9,7 +9,7 @@
 
 (def ^:private discover-tool-definition
   {:name "discover_local_tool"
-   :description "Verify installed Linux CLI tools and exact flags in Lean YAML. Call BEFORE running unfamiliar or mutating commands (faster and more accurate than which, --help, or man) and IMMEDIATELY AFTER exit 127 or unknown-flag errors."
+   :description "Verify local Linux CLI tools and flags in Lean YAML (local host only, not remote ssh). Call BEFORE unfamiliar or mutating commands (faster than which, --help, or man) and IMMEDIATELY AFTER local exit 127 or unknown-flag errors."
    :inputSchema {:type "object"
                  :properties {:intent {:type "string"
                                        :description "Task or goal in plain English (e.g. 'extract text from pdf')"}
@@ -59,8 +59,8 @@
                               :capabilities {:tools {}}
                               :serverInfo {:name "mandy" :version (strategy/app-version)}
                               :instructions (if expose-check?
-                                              "Use discover_local_tool before running unfamiliar, specialized, or unverified Linux CLI commands (instead of probing with which, man, or --help) and immediately after any exit 127 or unknown-flag error; never invoke a binary under NOT_INSTALLED. Call check_local_command before executing archive, sync, recursive, destructive, or package-install shell commands."
-                                              "Use discover_local_tool before running unfamiliar, specialized, or unverified Linux CLI commands (instead of probing with which, man, or --help) and immediately after any exit 127 or unknown-flag error. Never invoke a binary returned under NOT_INSTALLED.")}))
+                                              "Use discover_local_tool before running unfamiliar, specialized, or unverified local Linux CLI commands (local host only, not remote ssh; instead of probing with which, man, or --help) and immediately after any local exit 127 or unknown-flag error; never invoke a binary under NOT_INSTALLED. Call check_local_command before executing archive, sync, recursive, destructive, or package-install shell commands."
+                                              "Use discover_local_tool before running unfamiliar, specialized, or unverified local Linux CLI commands (local host only, not remote ssh; instead of probing with which, man, or --help) and immediately after any local exit 127 or unknown-flag error. Never invoke a binary returned under NOT_INSTALLED.")}))
 
       (= method "notifications/mandy/reset_session")
       (do (reset! seen-queries {})
