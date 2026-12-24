@@ -131,6 +131,23 @@ class TestAdapterManifestsAndHooks(unittest.TestCase):
         self.assertIn("OPEN_TERMINAL_API_KEY", env_example)
         self.assertIn("MANDY_MCP_ALLOWED_HOST", env_example)
 
+        skill_dir = REPO_ROOT / "skills" / "mandy-cli-discovery"
+        self.assertEqual((skill_dir / "Dockerfile").read_text(), dockerfile)
+        self.assertEqual((skill_dir / "docker-compose.yml").read_text(), compose)
+
+        reg_script = skill_dir / "scripts" / "register-openwebui.py"
+        compile(reg_script.read_text(), str(reg_script), "exec")
+
+        smoke_script = REPO_ROOT / "scripts" / "smoke-test-open-terminal.sh"
+        self.assertTrue(smoke_script.is_file())
+        self.assertTrue(os.access(smoke_script, os.X_OK), "smoke-test-open-terminal.sh must be executable")
+        p_syn = subprocess.run(["bash", "-n", str(smoke_script)], text=True, capture_output=True)
+        self.assertEqual(p_syn.returncode, 0, p_syn.stderr)
+
+        for wf_name in ("release.yml", "publish-open-terminal.yml"):
+            wf_text = (REPO_ROOT / ".github" / "workflows" / wf_name).read_text()
+            self.assertIn("smoke-test-open-terminal.sh", wf_text)
+
 
 class TestOpenWebUIFilter(unittest.TestCase):
     def setUp(self):

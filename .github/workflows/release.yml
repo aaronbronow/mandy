@@ -241,6 +241,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build Open Terminal Smoke Image (linux/amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: skills/mandy-cli-discovery
+          file: skills/mandy-cli-discovery/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          build-args: |
+            MANDY_TAG=${{ steps.oci_tag.outputs.name }}
+          tags: mandy-open-terminal:smoke
+
+      - name: Smoke Test Open Terminal Image
+        run: ./scripts/smoke-test-open-terminal.sh mandy-open-terminal:smoke
+
       - name: Build & Push Multi-Arch Open Terminal Image
         uses: docker/build-push-action@v6
         with:
