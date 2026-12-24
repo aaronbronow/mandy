@@ -111,7 +111,8 @@ class TestAdapterManifestsAndHooks(unittest.TestCase):
         compose = (owui_dir / "docker-compose.yml").read_text()
         env_example = (owui_dir / ".env.example").read_text()
 
-        self.assertIn("ghcr.io/aaronbronow/mandy:latest", dockerfile)
+        self.assertIn("ARG MANDY_TAG=latest", dockerfile)
+        self.assertIn("ghcr.io/aaronbronow/mandy:${MANDY_TAG}", dockerfile)
         self.assertIn("ghcr.io/open-webui/open-terminal:latest", dockerfile)
         self.assertIn("BASH_ENV=/etc/profile.d/mandy-cnf.sh", dockerfile)
         self.assertIn("mcp-proxy", dockerfile)
