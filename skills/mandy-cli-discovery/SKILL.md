@@ -15,3 +15,4 @@ Use Mandy's MCP tools instead of guessing CLI flags or probing with `which`, `ma
    - Use verified `RESULTS` (`flags`, `order`, `side_effects`, `dry_run`) directly.
    - **Never** run or retry a binary listed under `NOT_INSTALLED`; switch to an installed alternative or report unavailable.
    - Pass `verbose: true` only when full package manager metadata is explicitly needed.
+5. **Fallback if MCP tools are unavailable:** If `discover_local_tool` is not in your active tool list, fall back to `mandy discover` / `mandy check` in bash if installed, or remind the user to connect the `mandy-mcp` Streamable HTTP MCP server (see `README.md`).

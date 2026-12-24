@@ -1,23 +1,30 @@
 services:
   open-terminal:
-    build: .
-    image: mandy-open-terminal:local
+    image: ghcr.io/aaronbronow/mandy-open-terminal:${MANDY_IMAGE_TAG:-latest}
+    # Uncomment to build locally from Dockerfile instead of pulling from GHCR:
+    # build: .
     restart: unless-stopped
     ports:
-      - "${OPEN_TERMINAL_PORT:-8000}:8000"
+      - "${BIND_ADDR:-127.0.0.1}:${OPEN_TERMINAL_PORT:-8000}:8000"
     volumes:
       - workspace:/home/user
       # Or bind-mount a host directory instead of a named volume:
       # - ./workspace:/home/user
     environment:
       - OPEN_TERMINAL_API_KEY=${OPEN_TERMINAL_API_KEY:-change-me}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8000), 2); s.close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   mandy-mcp:
-    build: .
-    image: mandy-open-terminal:local
+    image: ghcr.io/aaronbronow/mandy-open-terminal:${MANDY_IMAGE_TAG:-latest}
+    # Uncomment to build locally from Dockerfile instead of pulling from GHCR:
+    # build: .
     restart: unless-stopped
     ports:
-      - "${MANDY_MCP_PORT:-8001}:8001"
+      - "${BIND_ADDR:-127.0.0.1}:${MANDY_MCP_PORT:-8001}:8001"
     volumes:
       - workspace:/home/user
       # Match open-terminal's workspace mount if you switch to a bind mount:
@@ -41,6 +48,11 @@ services:
       - /usr/local/bin/mandy
       - mcp
       - --expose-check
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8001), 2); s.close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   open-webui:
     profiles: ["demo"]
