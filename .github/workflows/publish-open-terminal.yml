@@ -4,17 +4,22 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: 'Version tag to publish (e.g. v0.5.0). Defaults to v<VERSION>.'
+        description: 'Version tag to publish (e.g. v0.6.0). Defaults to v<VERSION>.'
         required: false
         default: ''
   push:
     branches: ['main']
     paths:
       - 'skills/mandy-cli-discovery/Dockerfile'
+      - 'adapters/open-webui/Dockerfile'
+      - 'scripts/smoke-test-open-terminal.sh'
       - '.github/workflows/publish-open-terminal.yml'
   schedule:
     # Weekly rebuild to pick up upstream ghcr.io/open-webui/open-terminal:latest updates
     - cron: '0 4 * * 0'
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   publish-open-terminal:
@@ -50,6 +55,21 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Open Terminal Smoke Image (linux/amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: skills/mandy-cli-discovery
+          file: skills/mandy-cli-discovery/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          build-args: |
+            MANDY_TAG=${{ steps.tag.outputs.name }}
+          tags: mandy-open-terminal:smoke
+
+      - name: Smoke Test Open Terminal Image
+        run: ./scripts/smoke-test-open-terminal.sh mandy-open-terminal:smoke
 
       - name: Build & Push Multi-Arch Image
         uses: docker/build-push-action@v6
